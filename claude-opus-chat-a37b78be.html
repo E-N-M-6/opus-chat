@@ -1,0 +1,502 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0e0f12">
+<title>كلود أوبس — محادثة بدون مفتاح</title>
+<style>
+  :root{
+    --bg:#0e0f12; --panel:#171a20; --panel-2:#1f232b; --line:#2b303a;
+    --text:#eceef2; --muted:#9aa1ad; --accent:#d97757; --accent-ink:#1a0f0a;
+    --user:#233043; --err:#ff8f7a;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font:16px/1.65 system-ui,-apple-system,"Segoe UI",Tahoma,"Noto Naskh Arabic",sans-serif;
+    display:flex; flex-direction:column; height:100dvh; overflow:hidden;
+  }
+  header{
+    flex:0 0 auto; display:flex; align-items:center; gap:8px;
+    padding-block:10px; padding-inline:max(12px, calc((100% - 780px) / 2));
+    padding-top:calc(10px + env(safe-area-inset-top));
+    background:var(--panel); border-bottom:1px solid var(--line);
+  }
+  .brand{font-weight:700; font-size:15px; letter-spacing:.2px; color:var(--accent); white-space:nowrap}
+  .brand small{display:block; font-weight:400; font-size:11px; color:var(--muted); letter-spacing:0}
+  select{
+    flex:1 1 160px; min-width:0; appearance:none; -webkit-appearance:none;
+    background:var(--panel-2) url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8'><path d='M1 1l5 5 5-5' fill='none' stroke='%239aa1ad' stroke-width='1.6'/></svg>") no-repeat left 10px center;
+    color:var(--text); border:1px solid var(--line); border-radius:10px;
+    padding:9px 10px; padding-left:28px; font:inherit; font-size:14px;
+  }
+  select:focus-visible,button:focus-visible,textarea:focus-visible{outline:2px solid var(--accent); outline-offset:1px}
+  button{
+    font:inherit; color:var(--text); background:var(--panel-2); border:1px solid var(--line);
+    border-radius:10px; padding:9px 12px; cursor:pointer; white-space:nowrap;
+  }
+  button:active{transform:translateY(1px)}
+  button:disabled{opacity:.5; cursor:default}
+  .ghost{font-size:13px; padding:8px 10px}
+  main{
+    flex:1 1 auto; overflow-y:auto; -webkit-overflow-scrolling:touch;
+    padding-block:14px 8px; padding-inline:max(12px, calc((100% - 780px) / 2));
+    display:flex; flex-direction:column; gap:12px;
+  }
+  .empty{margin:auto; max-width:520px; text-align:center; color:var(--muted); padding:12px}
+  .empty h1{font-size:19px; color:var(--text); margin:0 0 6px}
+  .empty p{margin:0 0 14px; font-size:14px}
+  .cmd{
+    direction:ltr; unicode-bidi:isolate; text-align:left; white-space:pre-wrap; word-break:break-all;
+    background:#0a0b0e; border:1px solid var(--line); border-radius:10px;
+    padding:10px 12px; margin:0 0 12px; font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:12.5px;
+  }
+  .chips{display:flex; flex-wrap:wrap; gap:8px; justify-content:center}
+  .chip{background:var(--panel); border:1px solid var(--line); color:var(--text); font-size:13px; border-radius:999px; padding:8px 12px}
+  .turn{display:flex; flex-direction:column; gap:6px}
+  .who{font-size:11px; color:var(--muted); padding:0 4px}
+  .bubble{
+    border-radius:14px; padding:11px 13px; white-space:pre-wrap; overflow-wrap:anywhere;
+    background:var(--panel); border:1px solid var(--line);
+  }
+  .me .bubble{background:var(--user); border-color:#2f3f57; max-width:88%; align-self:flex-start}
+  .ai .bubble{max-width:96%; align-self:flex-start; border-start-start-radius:6px}
+  .me .bubble{border-start-end-radius:6px}
+  .bubble pre{
+    direction:ltr; text-align:left; background:#0a0b0e; border:1px solid var(--line);
+    border-radius:10px; padding:10px; overflow-x:auto; margin:8px 0; font-size:13px; line-height:1.5;
+  }
+  .bubble code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:.92em}
+  .bubble :not(pre) > code{background:#0a0b0e; border:1px solid var(--line); border-radius:6px; padding:1px 5px}
+  .tools{display:flex; gap:8px; padding:0 4px; justify-content:flex-start}
+  .tools button{font-size:12px; padding:5px 10px; border-radius:8px}
+  .note{font-size:12.5px; color:var(--muted); padding:0 4px}
+  .errbox{
+    border:1px solid #5a2b23; background:#241514; color:#ffd7cd; border-radius:12px;
+    padding:10px 12px; font-size:13.5px; white-space:pre-wrap; overflow-wrap:anywhere;
+  }
+  .errbox b{display:block; color:var(--err); margin-bottom:4px; font-size:12.5px}
+  .typing{display:inline-flex; gap:4px; align-items:center; height:20px}
+  .typing i{width:6px; height:6px; border-radius:50%; background:var(--muted); animation:bl 1.1s infinite}
+  .typing i:nth-child(2){animation-delay:.15s}
+  .typing i:nth-child(3){animation-delay:.3s}
+  @keyframes bl{0%,60%,100%{opacity:.25}30%{opacity:1}}
+  #status{
+    flex:0 0 auto; margin:0 auto; max-width:780px; width:calc(100% - 24px);
+    padding:8px 10px; font-size:12.5px; color:var(--muted);
+    background:var(--panel); border:1px solid var(--line); border-radius:10px;
+  }
+  form{
+    flex:0 0 auto; display:flex; gap:8px; align-items:flex-end;
+    padding-block:10px; padding-inline:max(12px, calc((100% - 780px) / 2));
+    padding-bottom:calc(10px + env(safe-area-inset-bottom));
+    background:var(--panel); border-top:1px solid var(--line);
+  }
+  textarea{
+    flex:1 1 auto; min-width:0; resize:none; max-height:40dvh; overflow-y:auto;
+    background:var(--panel-2); color:var(--text); border:1px solid var(--line);
+    border-radius:12px; padding:11px 12px; font:inherit; font-size:16px; line-height:1.45;
+  }
+  textarea::placeholder{color:var(--muted)}
+  #send{background:var(--accent); color:var(--accent-ink); border-color:var(--accent); font-weight:700; padding:11px 16px}
+  #stop{background:#3a2320; border-color:#5a2b23; color:#ffd7cd; padding:11px 14px}
+  [hidden]{display:none !important}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">Claude<small>عبر Puter</small></div>
+  <select id="model" aria-label="اختيار الموديل"></select>
+  <button class="ghost" id="newChat" type="button">محادثة جديدة</button>
+</header>
+
+<main id="log" aria-live="polite">
+  <div class="empty" id="empty">
+    <h1>كلود أوبس في المتصفح</h1>
+    <p>اكتب سؤالك أو الصق الكود. أول رسالة هتفتح نافذة تسجيل دخول Puter المجانية، وبعدها الشات بيشتغل على طول.</p>
+    <div class="chips">
+      <button class="chip" type="button">اشرح لي الفرق بين TCP و UDP ببساطة</button>
+      <button class="chip" type="button">راجع لي كود C++ ده وقولي الأخطاء</button>
+      <button class="chip" type="button">ذاكرلي Database normalization في 10 نقاط</button>
+    </div>
+  </div>
+</main>
+
+<div id="status" hidden></div>
+
+<form id="composer" autocomplete="off">
+  <textarea id="input" rows="1" placeholder="اكتب رسالتك…" enterkeyhint="send"></textarea>
+  <button id="send" type="submit">إرسال</button>
+  <button id="stop" type="button" hidden>إيقاف</button>
+</form>
+
+<script>
+(function () {
+  "use strict";
+
+  // ---- Puter loader -------------------------------------------------------
+  // Puter signs a page in by its origin. A page opened from disk has none, so
+  // there is no point loading it there; the page explains that instead.
+  var puterReady = new Promise(function (resolve, reject) {
+    if (location.protocol === "file:") { reject(new Error("file-origin")); return; }
+    var s = document.createElement("script");
+    s.src = "https://js.puter.com/v2/";
+    s.onload = function () { resolve(); };
+    s.onerror = function () { reject(new Error("تعذّر تحميل Puter من النت. اتأكد من الاتصال وحدّث الصفحة.")); };
+    document.head.appendChild(s);
+  });
+  puterReady.catch(function () {});
+
+  // ---- Model list ---------------------------------------------------------
+  // IDs exactly as Puter documents them today (developer.puter.com, 26 Dec 2026).
+  var MODELS = [
+    { id: "anthropic/claude-opus-5-6",   label: "Opus 5.6 — الأقوى (افتراضي)" },
+    { id: "anthropic/claude-fable-5-2",  label: "Fable 5.2 — للأصعب، استهلاك أعلى" },
+    { id: "anthropic/claude-opus-5-5",   label: "Opus 5.5" },
+    { id: "anthropic/claude-opus-5",     label: "Opus 5" },
+    { id: "anthropic/claude-sonnet-5-6", label: "Sonnet 5.6 — أسرع وأرخص" },
+    { id: "anthropic/claude-sonnet-5-5", label: "Sonnet 5.5" },
+    { id: "anthropic/claude-haiku-5-5",  label: "Haiku 5.5 — الأسرع والأرخص" }
+  ];
+
+  var HINTS = {
+    insufficient_funds: "الرصيد المجاني بتاع Puter خلص. جرّب Sonnet أو Haiku، أو استنى الشهر الجديد.",
+    too_many_requests: "بعّتت طلبات بسرعة. استنى ثانية وجرّب تاني.",
+    upstream_rate_limited: "المزوّد مشغول دلوقتي. جرّب تاني بعد شوية.",
+    upstream_provider_unavailable: "المزوّد مش متاح للموديل ده دلوقتي. جرّب موديل تاني.",
+    subscription_required: "الحاجة دي محتاجة خطة مدفوعة في Puter.",
+    phone_verification_required: "Puter طالب تأكيد رقم الموبايل في حسابك — كمّل التحقق في النافذة اللي فتحت.",
+    card_verification_required: "Puter طالب تأكيد كارت في حسابك — كمّل التحقق في النافذة اللي فتحت.",
+    popup_blocked: "المتصفح منع نافذة تسجيل الدخول. دوس إرسال تاني واسمح بالنافذة.",
+    auth_window_closed: "قفلت نافذة تسجيل الدخول قبل ما تكمّل.",
+    auth_canceled: "تسجيل الدخول مااتعملش. جرّب تاني.",
+    unsupported_origin: "الصفحة مفتوحة من ملف على الجهاز (file://). Puter محتاج لينك على النت أو سيرفر محلي.",
+    network_error: "الاتصال قطع أثناء الرد. جرّب تاني.",
+    request_timeout: "الطلب خد وقت أطول من المسموح. جرّب سؤال أقصر.",
+    invalid_stream_response: "الرد وصل ناقص من المزوّد. جرّب تاني."
+  };
+
+  // Codes that mean "don't retry with another id": the answer is about the account, not the model.
+  var NO_RETRY = {
+    insufficient_funds: 1, too_many_requests: 1, upstream_rate_limited: 1, subscription_required: 1,
+    phone_verification_required: 1, card_verification_required: 1, auth_canceled: 1,
+    popup_blocked: 1, auth_window_closed: 1, unsupported_origin: 1
+  };
+
+  // ---- Elements -----------------------------------------------------------
+  function $(id) { return document.getElementById(id); }
+  var log = $("log"), empty = $("empty"), statusBox = $("status");
+  var input = $("input"), form = $("composer"), sendBtn = $("send"), stopBtn = $("stop");
+  var select = $("model"), newChatBtn = $("newChat");
+
+  var history = [];      // {role, content} sent to Puter; lives only in this page
+  var controller = null; // AbortController for the live stream
+  var busy = false;
+  var chatGen = 0;       // bumped by "new chat" so a stale stream cannot write into it
+  var idMode = "auto";   // which id form Puter accepted last: auto | full | bare
+
+  MODELS.forEach(function (m) {
+    var o = document.createElement("option");
+    o.value = m.id;
+    o.textContent = m.label;
+    select.appendChild(o);
+  });
+
+  function setStatus(text) {
+    if (!text) { statusBox.hidden = true; statusBox.textContent = ""; return; }
+    statusBox.textContent = text;
+    statusBox.hidden = false;
+  }
+
+  function esc(s) {
+    return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+
+  // Minimal, safe formatting: fenced code blocks and inline code only.
+  function format(text) {
+    var parts = String(text).split(/```/);
+    var out = "";
+    for (var i = 0; i < parts.length; i++) {
+      if (i % 2 === 1) {
+        var block = parts[i].replace(/^[a-zA-Z0-9+#._-]*\n/, "");
+        out += "<pre><code>" + esc(block.replace(/\n+$/, "")) + "</code></pre>";
+      } else {
+        out += esc(parts[i]).replace(/`([^`\n]+)`/g, "<code>$1</code>");
+      }
+    }
+    return out;
+  }
+
+  function scrollDown() { log.scrollTop = log.scrollHeight; }
+
+  function note(text) {
+    var n = document.createElement("div");
+    n.className = "note";
+    n.textContent = text;
+    return n;
+  }
+
+  function addTurn(role, text) {
+    if (empty) { empty.remove(); empty = null; }
+    var wrap = document.createElement("div");
+    wrap.className = "turn " + (role === "user" ? "me" : "ai");
+    var who = document.createElement("div");
+    who.className = "who";
+    who.textContent = role === "user" ? "إنت" : "كلود";
+    var bubble = document.createElement("div");
+    bubble.className = "bubble";
+    if (role === "user") bubble.textContent = text;
+    wrap.appendChild(who);
+    wrap.appendChild(bubble);
+    log.appendChild(wrap);
+    scrollDown();
+    return { wrap: wrap, bubble: bubble, raw: "" };
+  }
+
+  function addError(msg, code) {
+    var wrap = document.createElement("div");
+    wrap.className = "turn";
+    var box = document.createElement("div");
+    box.className = "errbox";
+    var head = document.createElement("b");
+    head.textContent = "حصل خطأ" + (code ? " (" + code + ")" : "");
+    box.appendChild(head);
+    box.appendChild(document.createTextNode(msg));
+    if (code && HINTS[code]) {
+      var hint = document.createElement("div");
+      hint.style.marginTop = "6px";
+      hint.textContent = HINTS[code];
+      box.appendChild(hint);
+    }
+    wrap.appendChild(box);
+    log.appendChild(wrap);
+    scrollDown();
+  }
+
+  function addCopy(entry) {
+    var bar = document.createElement("div");
+    bar.className = "tools";
+    var b = document.createElement("button");
+    b.type = "button";
+    b.textContent = "نسخ";
+    b.addEventListener("click", function () {
+      var text = entry.raw;
+      function done() { b.textContent = "اتنسخ ✓"; setTimeout(function () { b.textContent = "نسخ"; }, 1600); }
+      function fallback() {
+        var ta = document.createElement("textarea");
+        ta.value = text; ta.setAttribute("readonly", "");
+        ta.style.position = "fixed"; ta.style.opacity = "0";
+        document.body.appendChild(ta); ta.select();
+        try { document.execCommand("copy"); done(); } catch (e) { b.textContent = "مااتنسخش"; }
+        document.body.removeChild(ta);
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, fallback);
+      } else { fallback(); }
+    });
+    bar.appendChild(b);
+    entry.wrap.appendChild(bar);
+  }
+
+  function setBusy(on) {
+    busy = on;
+    sendBtn.hidden = on;
+    stopBtn.hidden = !on;
+    select.disabled = on;
+  }
+
+  function codeOf(err) {
+    if (!err) return "";
+    return err.code || (err.error && err.error.code) || (err.err && err.err.code) || "";
+  }
+  function messageOf(err) {
+    if (!err) return "خطأ غير معروف";
+    if (typeof err === "string") return err;
+    return err.message || (err.error && (err.error.message || err.error.msg)) || (err.err && err.err.message) || JSON.stringify(err);
+  }
+
+  async function ensureSignedIn() {
+    await puterReady;
+    if (!window.puter || !puter.auth) throw new Error("Puter مااتحمّلش. اتأكد من النت وحدّث الصفحة.");
+    if (puter.auth.isSignedIn()) return;
+    setStatus("افتح نافذة Puter وسجّل الدخول — الحساب مجاني وبتحتاجه مرة واحدة بس.");
+    try {
+      await puter.auth.signIn();
+    } finally {
+      setStatus("");
+    }
+  }
+
+  // Stream one model id. Throws on an error chunk.
+  async function streamModel(modelId, messages, signal, onText) {
+    var resp = await puter.ai.chat(messages, { model: modelId, stream: true, signal: signal });
+    for await (var part of resp) {
+      if (signal.aborted) break;
+      if (part && part.type === "error") {
+        var e = new Error(part.message || "خطأ من المزوّد");
+        e.code = part.code || "";
+        throw e;
+      }
+      if (part && typeof part.text === "string" && part.text && (part.type === "text" || part.type === undefined)) {
+        onText(part.text);
+      }
+    }
+  }
+
+  async function ask() {
+    var text = input.value.trim();
+    if (!text || busy) return;
+
+    addTurn("user", text);
+    history.push({ role: "user", content: text });
+    input.value = "";
+    input.style.height = "auto";
+    setBusy(true);
+    setStatus("");
+
+    var entry = addTurn("assistant", "");
+    var dots = document.createElement("span");
+    dots.className = "typing";
+    dots.innerHTML = "<i></i><i></i><i></i>";
+    entry.bubble.appendChild(dots);
+
+    controller = new AbortController();
+    var gen = chatGen;
+    var modelId = select.value;
+    var bare = modelId.indexOf("/") > -1 ? modelId.split("/").pop() : null;
+    var candidates = !bare ? [modelId]
+      : idMode === "bare" ? [bare]
+      : idMode === "full" ? [modelId]
+      : [modelId, bare];
+    var answer = "";
+    var started = false;
+
+    function onText(chunk) {
+      if (gen !== chatGen) return;
+      if (!started) { started = true; entry.bubble.innerHTML = ""; }
+      answer += chunk;
+      entry.raw = answer;
+      entry.bubble.innerHTML = format(answer);
+      scrollDown();
+    }
+
+    try {
+      await ensureSignedIn();
+
+      var lastErr = null;
+      for (var i = 0; i < candidates.length; i++) {
+        try {
+          await streamModel(candidates[i], history.slice(), controller.signal, onText);
+          idMode = (candidates[i] === modelId) ? "full" : "bare";
+          lastErr = null;
+          break;
+        } catch (err) {
+          lastErr = err;
+          if (answer || NO_RETRY[codeOf(err)] || i === candidates.length - 1) throw err;
+          setStatus("الموديل ماستجابش بالمعرّف الأول، بجرّب الصيغة التانية…");
+        }
+      }
+      if (lastErr) throw lastErr;
+      if (gen !== chatGen) return;
+
+      if (controller.signal.aborted) {
+        var stopErr = new Error("stopped");
+        stopErr.name = "AbortError";
+        throw stopErr;
+      }
+      if (!answer) {
+        entry.bubble.innerHTML = "<span class='note'>مفيش نص رجع من الموديل. جرّب تاني.</span>";
+      } else {
+        history.push({ role: "assistant", content: answer });
+        addCopy(entry);
+      }
+    } catch (err) {
+      if (gen !== chatGen) return;
+      var stopped = !!(err && (err.name === "AbortError" || controller.signal.aborted));
+      if (stopped) {
+        if (answer) { history.push({ role: "assistant", content: answer }); addCopy(entry); entry.wrap.appendChild(note("اتوقف قبل ما يخلص.")); }
+        else { entry.wrap.remove(); history.pop(); }
+      } else {
+        if (!answer) { entry.wrap.remove(); history.pop(); }
+        else { history.push({ role: "assistant", content: answer }); addCopy(entry); }
+        addError(messageOf(err), codeOf(err));
+      }
+    } finally {
+      if (gen === chatGen) {
+        controller = null;
+        setBusy(false);
+        setStatus("");
+        input.focus();
+      }
+    }
+  }
+
+  // ---- Wiring -------------------------------------------------------------
+  form.addEventListener("submit", function (e) { e.preventDefault(); ask(); });
+
+  stopBtn.addEventListener("click", function () {
+    if (controller) controller.abort();
+  });
+
+  input.addEventListener("keydown", function (e) {
+    if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+      e.preventDefault();
+      ask();
+    }
+  });
+
+  input.addEventListener("input", function () {
+    input.style.height = "auto";
+    input.style.height = Math.min(input.scrollHeight, window.innerHeight * 0.4) + "px";
+  });
+
+  newChatBtn.addEventListener("click", function () {
+    chatGen++;
+    if (controller) controller.abort();
+    history = [];
+    log.innerHTML = "";
+    var box = document.createElement("div");
+    box.className = "empty";
+    box.innerHTML = "<h1>محادثة جديدة</h1><p>المحادثة اللي فاتت اتمسحت من الصفحة. اختار الموديل واكتب.</p>";
+    log.appendChild(box);
+    empty = box;
+    setStatus("");
+    input.value = "";
+    input.style.height = "auto";
+    input.focus();
+  });
+
+  Array.prototype.forEach.call(document.querySelectorAll(".chip"), function (chip) {
+    chip.addEventListener("click", function () {
+      input.value = chip.textContent;
+      input.dispatchEvent(new Event("input"));
+      input.focus();
+    });
+  });
+
+  // ---- Opened straight from disk ------------------------------------------
+  if (location.protocol === "file:") {
+    if (empty) { empty.remove(); empty = null; }
+    var warn = document.createElement("div");
+    warn.className = "empty";
+    warn.innerHTML =
+      "<h1>الصفحة دي لازم تتفتح من لينك</h1>" +
+      "<p>المتصفح بيدي الصفحة المفتوحة من ملف على الجهاز عنوان مجهول، وPuter مش بيعرف يسجّل الدخول منها.</p>" +
+      "<p style='color:var(--text);margin-bottom:8px'>على اللاب توب: افتح الطرفية في فولدر الملف واكتب:</p>" +
+      "<div class='cmd'>python3 -m http.server 8000</div>" +
+      "<p style='color:var(--text);margin-bottom:8px'>وبعدين افتح اللينك ده في المتصفح:</p>" +
+      "<div class='cmd'>http://localhost:8000/claude-opus-chat.html</div>" +
+      "<p>أو ارفع الملف على أي استضافة وافتحه من اللينك.</p>";
+    log.appendChild(warn);
+    input.disabled = true;
+    sendBtn.disabled = true;
+    input.placeholder = "افتح الصفحة من لينك الأول";
+  }
+})();
+</script>
+</body>
+</html>
